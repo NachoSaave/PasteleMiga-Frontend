@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { validarFormulario } from '../utils/validators';
+import { validarFormulario } from './validators';
 
 /**
  * Formulario con validación en tiempo real:

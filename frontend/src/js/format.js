@@ -1,6 +1,6 @@
-const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
 
-export const formatPrecio = (n) => clp.format(Number(n || 0));
+export const formatPrecio = (n) => eur.format(Number(n || 0));
 
 export function formatFecha(iso, opciones = { day: 'numeric', month: 'long', year: 'numeric' }) {
   if (!iso) return '';

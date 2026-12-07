@@ -1,14 +1,15 @@
 // Espejo de PrecioCalculator.java para mostrar totales en vivo.
 // El backend siempre recalcula: estos números son solo informativos.
 
-export const ENVIO_GRATIS_DESDE = 45000;
-export const COSTO_ENVIO = 3990;
-export const PRECIO_MENSAJE = 4000;
+export const ENVIO_GRATIS_DESDE = 45;
+export const COSTO_ENVIO = 4.9;
+export const PRECIO_MENSAJE = 6;
 export const PORCIONES = [
   { valor: 8, recargo: 0 },
-  { valor: 12, recargo: 8000 },
-  { valor: 16, recargo: 16000 },
+  { valor: 12, recargo: 10 },
+  { valor: 16, recargo: 20 },
 ];
+export const ACABADOS = ['Clásico', 'Con fruta fresca', 'Naked (semidesnuda)', 'Flores comestibles'];
 export const FRANJAS = ['De 10:00 a 14:00', 'De 14:00 a 18:00', 'De 18:00 a 21:00'];
 export const CODIGOS = { MIGA10: 10, DULCE15: 15 };
 

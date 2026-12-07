@@ -55,3 +55,5 @@ export const contactoApi = {
 export const reportesApi = {
   resumen: () => data(api.get('/reportes/resumen')),
 };
+
+

@@ -1,0 +1,201 @@
+import { useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { boletasApi } from '../api/services';
+import { mensajeError } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
+import { useForm } from '../hooks/useForm';
+import Breadcrumb from '../components/Breadcrumb';
+import FormField from '../components/FormField';
+import { ErrorMessage } from '../components/Feedback';
+import { REGIONES, comunasDe } from '../data/regiones';
+import { formatPrecio } from '../utils/format';
+import { FRANJAS } from '../utils/pricing';
+import { fechaMinimaEntrega, validarCorreo, validarFechaEntrega, validarTarjeta, validarTexto } from '../utils/validators';
+
+export default function Checkout() {
+  const { usuario } = useAuth();
+  const cart = useCart();
+  const navigate = useNavigate();
+  const [enviando, setEnviando] = useState(false);
+  const [errorApi, setErrorApi] = useState('');
+  const domicilio = cart.entrega.tipo === 'DOMICILIO';
+
+  // Si hay sesión, los datos se completan solos (requisito de la pauta).
+  const inicial = useMemo(
+    () => ({
+      nombre: usuario ? `${usuario.nombre} ${usuario.apellidos}` : '',
+      correo: usuario?.correo || '',
+      telefono: '',
+      region: usuario?.region || '',
+      comuna: usuario?.comuna || '',
+      direccion: usuario?.direccion || '',
+      fecha: cart.entrega.fecha || '',
+      franja: cart.entrega.franja || FRANJAS[0],
+      notas: cart.entrega.notas || '',
+      tarjeta: '',
+      titular: '',
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const reglas = useMemo(
+    () => ({
+      nombre: (v) => validarTexto(v, { requerido: true, max: 150, etiqueta: 'El nombre' }),
+      correo: (v) => validarCorreo(v),
+      telefono: (v) => (v && !/^\+?[\d\s]{8,15}$/.test(v) ? 'Teléfono no válido' : ''),
+      region: (v) => (domicilio && !v ? 'Elige una región' : ''),
+      comuna: (v) => (domicilio && !v ? 'Elige una comuna' : ''),
+      direccion: (v) => (domicilio ? validarTexto(v, { requerido: true, max: 300, etiqueta: 'La dirección' }) : ''),
+      fecha: (v) => validarFechaEntrega(v, cart.tienePersonalizada),
+      notas: (v) => validarTexto(v, { max: 500 }),
+      tarjeta: (v) => validarTarjeta(v),
+      titular: (v) => validarTexto(v, { requerido: true, max: 100, etiqueta: 'El titular' }),
+    }),
+    [domicilio, cart.tienePersonalizada],
+  );
+
+  const form = useForm(inicial, reglas);
+  const { valores: v, onChange, onBlur, errorDe, estadoDe } = form;
+
+  if (cart.items.length === 0) return <Navigate to="/carrito" replace />;
+
+  const pagar = async (e) => {
+    e.preventDefault();
+    setErrorApi('');
+    if (!form.validarTodo()) return;
+    setEnviando(true);
+    const pedido = {
+      nombreCliente: v.nombre.trim(),
+      correo: v.correo.trim(),
+      telefono: v.telefono.trim() || null,
+      tipoEntrega: cart.entrega.tipo,
+      direccion: domicilio ? v.direccion.trim() : null,
+      region: domicilio ? v.region : null,
+      comuna: domicilio ? v.comuna : null,
+      fechaEntrega: v.fecha,
+      franjaEntrega: v.franja,
+      notas: v.notas.trim() || null,
+      codigoDescuento: cart.codigo || null,
+      numeroTarjeta: v.tarjeta.replace(/\s/g, ''),
+      items: cart.items.map((i) => ({
+        productoId: i.productoId,
+        cantidad: i.cantidad,
+        porciones: i.detalle?.porciones ?? null,
+        acabado: i.detalle?.acabado ?? null,
+        mensaje: i.detalle?.mensaje || null,
+      })),
+    };
+    try {
+      const res = await boletasApi.checkout(pedido);
+      if (res.status === 201) {
+        cart.vaciar();
+        navigate('/compra/exitosa', { replace: true, state: { boleta: res.data } });
+      } else {
+        navigate('/compra/fallida', { replace: true, state: { boleta: res.data, motivo: res.data.motivoRechazo } });
+      }
+    } catch (err) {
+      setErrorApi(mensajeError(err));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const campo = (name) => ({ name, value: v[name], onChange, onBlur, error: errorDe(name), estado: estadoDe(name) });
+
+  return (
+    <section className="container-xl page-head pb-5 mb-4">
+      <Breadcrumb items={[{ label: 'Carrito', to: '/carrito' }, { label: 'Checkout' }]} />
+      <h1 className="h-page">Ya casi es tuyo.</h1>
+      <p className="muted mb-4">
+        {usuario ? 'Rellenamos tus datos con tu cuenta. Revisa que todo esté bien.' : (
+          <>
+            ¿Tienes cuenta? <Link to="/login" state={{ desde: '/checkout' }} style={{ textDecoration: 'underline' }}>Inicia sesión</Link> y completamos tus datos.
+          </>
+        )}
+      </p>
+
+      <form className="row g-5" onSubmit={pagar} noValidate>
+        <div className="col-lg-7">
+          <div className="form-card">
+            <div className="form-step">
+              <h2><span className="n italic-serif">01</span> Tus datos</h2>
+              <div className="row g-3">
+                <div className="col-md-6"><FormField label="Nombre y apellidos" autoComplete="name" {...campo('nombre')} /></div>
+                <div className="col-md-6"><FormField label="Correo" type="email" autoComplete="email" {...campo('correo')} hint="@duoc.cl, @profesor.duoc.cl o @gmail.com" /></div>
+                <div className="col-md-6"><FormField label="Teléfono (opcional)" type="tel" autoComplete="tel" placeholder="+56 9 1234 5678" {...campo('telefono')} /></div>
+              </div>
+            </div>
+
+            <div className="form-step">
+              <h2><span className="n italic-serif">02</span> {domicilio ? 'Dirección de entrega' : 'Recogida en obrador'}</h2>
+              {domicilio ? (
+                <div className="row g-3">
+                  <div className="col-md-6">
+                    <FormField label="Región" as="select" {...campo('region')} onChange={(e) => { onChange(e); form.setCampo('comuna', ''); }}>
+                      <option value="">Selecciona…</option>
+                      {REGIONES.map((r) => <option key={r.nombre}>{r.nombre}</option>)}
+                    </FormField>
+                  </div>
+                  <div className="col-md-6">
+                    <FormField label="Comuna" as="select" {...campo('comuna')} disabled={!v.region}>
+                      <option value="">Selecciona…</option>
+                      {comunasDe(v.region).map((c) => <option key={c}>{c}</option>)}
+                    </FormField>
+                  </div>
+                  <div className="col-12"><FormField label="Dirección" autoComplete="street-address" placeholder="Calle, número, depto." {...campo('direccion')} /></div>
+                </div>
+              ) : (
+                <p className="muted mb-0" style={{ fontSize: '.86rem' }}>Te esperamos en Av. Providencia 1234. Trae tu número de pedido.</p>
+              )}
+              <div className="row g-3 mt-1">
+                <div className="col-md-6">
+                  <FormField label="Fecha de entrega" type="date" min={fechaMinimaEntrega(cart.tienePersonalizada)} {...campo('fecha')}
+                    hint={cart.tienePersonalizada ? 'Las tartas personalizadas necesitan 72 h' : undefined} />
+                </div>
+                <div className="col-md-6">
+                  <FormField label="Franja" as="select" {...campo('franja')}>
+                    {FRANJAS.map((f) => <option key={f}>{f}</option>)}
+                  </FormField>
+                </div>
+                <div className="col-12"><FormField label="Notas para el repartidor (opcional)" as="textarea" rows={2} {...campo('notas')} /></div>
+              </div>
+            </div>
+
+            <div className="form-step">
+              <h2><span className="n italic-serif">03</span> Pago</h2>
+              <div className="row g-3">
+                <div className="col-md-7"><FormField label="Número de tarjeta" inputMode="numeric" autoComplete="cc-number" placeholder="4242 4242 4242 4242" {...campo('tarjeta')} hint="Simulación: las tarjetas que terminan en 0000 son rechazadas." /></div>
+                <div className="col-md-5"><FormField label="Titular" autoComplete="cc-name" {...campo('titular')} /></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside className="col-lg-5">
+          <div className="summary-card">
+            <h2>Tu pedido.</h2>
+            <div className="divider" />
+            {cart.items.map((i) => (
+              <div className="sum-row" key={i.key}>
+                <span>{i.nombre} × {i.cantidad}{i.descripcion && <span className="d-block small-note">{i.descripcion}</span>}</span>
+                <span>{formatPrecio(i.precioUnitario * i.cantidad)}</span>
+              </div>
+            ))}
+            <div className="divider" />
+            <div className="sum-row"><span>Subtotal</span><span>{formatPrecio(cart.resumen.subtotal)}</span></div>
+            {cart.resumen.descuento > 0 && <div className="sum-row"><span>Descuento</span><span>−{formatPrecio(cart.resumen.descuento)}</span></div>}
+            <div className="sum-row"><span>Envío</span><span>{cart.resumen.envio === 0 ? 'Gratis' : formatPrecio(cart.resumen.envio)}</span></div>
+            <div className="sum-total"><span className="label">Total</span><span className="value">{formatPrecio(cart.resumen.total)}</span></div>
+            <div className="mt-3"><ErrorMessage mensaje={errorApi} /></div>
+            <button type="submit" className="btn-miga block mt-3" disabled={enviando}>
+              {enviando ? 'Procesando pago…' : `Pagar ${formatPrecio(cart.resumen.total)}`}
+            </button>
+            <p className="small-note text-center mt-3 mb-0">Pago seguro · Tus datos están protegidos</p>
+          </div>
+        </aside>
+      </form>
+    </section>
+  );
+}

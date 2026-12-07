@@ -4,7 +4,7 @@
 export const DOMINIOS_PERMITIDOS = ['@duoc.cl', '@profesor.duoc.cl', '@gmail.com'];
 
 export function normalizarRun(run = '') {
-  return String(run).replace(/[.\-\s]/g, '').toUpperCase();
+  return String(run ?? '').replace(/[.\-\s]/g, '').toUpperCase();
 }
 
 export function runEsValido(run) {

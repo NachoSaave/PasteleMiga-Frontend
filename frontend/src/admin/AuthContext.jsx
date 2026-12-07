@@ -29,7 +29,7 @@ export function AuthProvider({ children }) {
     setUsuario(null);
   }, []);
 
-  const login = useCallback(async (correo, password) => guardarSesion(await authApi.login(correo, password)), [guardarSesion]);
+  const loginGoogle = useCallback(async (credential) => guardarSesion(await authApi.google(credential)), [guardarSesion]);
   const registro = useCallback(async (datos) => guardarSesion(await authApi.registro(datos)), [guardarSesion]);
 
   const refrescar = useCallback((u) => {
@@ -51,11 +51,12 @@ export function AuthProvider({ children }) {
       esAdmin: usuario?.rol === 'ADMIN',
       esStaff: usuario?.rol === 'ADMIN' || usuario?.rol === 'VENDEDOR',
       login,
+      loginGoogle,
       registro,
       logout,
       refrescar,
     }),
-    [usuario, login, registro, logout, refrescar],
+    [usuario, login, loginGoogle, registro, logout, refrescar],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

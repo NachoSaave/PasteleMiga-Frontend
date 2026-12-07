@@ -7,6 +7,7 @@ import Brand from '../components/Brand';
 import FormField from '../components/FormField';
 import { ErrorMessage } from '../components/Feedback';
 import { validarCorreo, validarPassword } from '../utils/validators';
+import GoogleButton from '../components/GoogleButton';
 
 const REGLAS = { correo: (v) => validarCorreo(v), password: (v) => validarPassword(v) };
 const DEMO = [
@@ -16,7 +17,7 @@ const DEMO = [
 ];
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, loginGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [errorApi, setErrorApi] = useState('');
@@ -40,6 +41,20 @@ export default function Login() {
     }
   };
 
+  const entrarConGoogle = async (credential) => {
+  setErrorApi('');
+  setEnviando(true);
+  try {
+    const u = await loginGoogle(credential);
+    const destino = location.state?.desde || (u.rol === 'CLIENTE' ? '/' : '/admin');
+    navigate(destino, { replace: true });
+  } catch (err) {
+    setErrorApi(mensajeError(err, 'No pudimos iniciar sesión con Google'));
+  } finally {
+    setEnviando(false);
+  }
+};
+
   return (
     <section className="container-xl py-5 my-3">
       <div className="auth-wrap">
@@ -59,6 +74,8 @@ export default function Login() {
               {enviando ? 'Entrando…' : 'Iniciar sesión'}
             </button>
           </form>
+          <div className="auth-divider"><span>o</span></div>
+          <GoogleButton onCredential={entrarConGoogle} onError={setErrorApi} />
           <p className="text-center mt-4 mb-0" style={{ fontSize: '.86rem' }}>
             ¿Aún no tienes cuenta? <Link to="/registro" style={{ textDecoration: 'underline' }}>Regístrate</Link>
           </p>

@@ -3,6 +3,7 @@ import api from './client';
 const data = (p) => p.then((r) => r.data);
 
 export const authApi = {
+  google: (credential) => data(api.post('/auth/google', { credential })),
   login: (correo, password) => data(api.post('/auth/login', { correo, password })),
   registro: (usuario) => data(api.post('/auth/registro', usuario)),
   me: () => data(api.get('/auth/me')),
@@ -55,5 +56,3 @@ export const contactoApi = {
 export const reportesApi = {
   resumen: () => data(api.get('/reportes/resumen')),
 };
-
-

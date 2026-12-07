@@ -3,8 +3,8 @@ import api from './client';
 const data = (p) => p.then((r) => r.data);
 
 export const authApi = {
-  google: (credential) => data(api.post('/auth/google', { credential })),
   login: (correo, password) => data(api.post('/auth/login', { correo, password })),
+  google: (credential) => data(api.post('/auth/google', { credential })),
   registro: (usuario) => data(api.post('/auth/registro', usuario)),
   me: () => data(api.get('/auth/me')),
   actualizarPerfil: (usuario) => data(api.put('/auth/me', usuario)),

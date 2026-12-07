@@ -29,7 +29,10 @@ export function AuthProvider({ children }) {
     setUsuario(null);
   }, []);
 
-  const loginGoogle = useCallback(async (credential) => guardarSesion(await authApi.google(credential)), [guardarSesion]);
+  const loginGoogle = useCallback(
+    async (credential) => guardarSesion({ token: '', usuario: await authApi.google(credential) }),
+    [guardarSesion],
+  );
   const registro = useCallback(async (datos) => guardarSesion(await authApi.registro(datos)), [guardarSesion]);
 
   const refrescar = useCallback((u) => {

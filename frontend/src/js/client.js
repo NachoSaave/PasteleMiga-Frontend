@@ -26,7 +26,7 @@ api.interceptors.response.use(
 export function mensajeError(error, porDefecto = 'Algo no salió como esperábamos. Inténtalo de nuevo.') {
   if (!error?.response) return 'No pudimos conectar con el servidor. ¿Está encendida la API?';
   const data = error.response.data;
-  if (data?.errores) return Object.values(data.errores)[0];
+  if (data?.errores && Object.keys(data.errores).length) return Object.values(data.errores)[0];
   return data?.mensaje || porDefecto;
 }
 

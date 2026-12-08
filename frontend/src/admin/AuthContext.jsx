@@ -29,6 +29,9 @@ export function AuthProvider({ children }) {
     setUsuario(null);
   }, []);
 
+  
+
+  const login = useCallback(async (correo, password) => guardarSesion(await authApi.login(correo, password)), [guardarSesion]);
   const loginGoogle = useCallback(
     async (credential) => guardarSesion({ token: '', usuario: await authApi.google(credential) }),
     [guardarSesion],
@@ -54,8 +57,8 @@ export function AuthProvider({ children }) {
       esAdmin: usuario?.rol === 'ADMIN',
       esStaff: usuario?.rol === 'ADMIN' || usuario?.rol === 'VENDEDOR',
       login,
-      loginGoogle,
       registro,
+      loginGoogle,
       logout,
       refrescar,
     }),

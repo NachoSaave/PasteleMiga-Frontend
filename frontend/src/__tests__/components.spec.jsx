@@ -9,16 +9,16 @@ import { ErrorMessage } from '../components/Feedback';
 import { filtrarProductos, SIN_GLUTEN } from '../pages/Catalogo';
 
 const PRODUCTOS = [
-  { id: 1, nombre: 'Tarta de fresas y nata', resumen: 'Primavera', precio: 32, stock: 5, categoria: { nombre: 'Tartas' } },
-  { id: 2, nombre: 'Cookie de chocolate', resumen: 'Crujiente', precio: 3.5, stock: 0, categoria: { nombre: 'Cookies' } },
-  { id: 3, nombre: 'Croissant de mantequilla', resumen: 'Capas', precio: 2.8, precioOferta: 2.2, stock: 4, categoria: { nombre: 'Bollería' } },
-  { id: 4, nombre: 'Tarta de cerezas', resumen: 'Rosa', precio: 38, stock: 2, sinGluten: true, categoria: { nombre: 'Tartas' } },
+  { id: 1, nombre: 'Tarta de fresas y nata', resumen: 'Primavera', precio: 32990, stock: 5, categoria: { nombre: 'Tartas' } },
+  { id: 2, nombre: 'Cookie de chocolate', resumen: 'Crujiente', precio: 3500, stock: 0, categoria: { nombre: 'Cookies' } },
+  { id: 3, nombre: 'Croissant de mantequilla', resumen: 'Capas', precio: 2800, precioOferta: 2200, stock: 4, categoria: { nombre: 'Bollería' } },
+  { id: 4, nombre: 'Tarta de cerezas', resumen: 'Rosa', precio: 38990, stock: 2, sinGluten: true, categoria: { nombre: 'Tartas' } },
 ];
 
 describe('Renderizado', () => {
   it('una lista de ProductCard renderiza todos los productos', () => {
     const { container, unmount } = render(
-      <MemoryRouter>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         {PRODUCTOS.map((p) => <ProductCard key={p.id} producto={p} />)}
       </MemoryRouter>,
     );
@@ -37,7 +37,7 @@ describe('Renderizado', () => {
   it('muestra la etiqueta de oferta y el precio tachado', () => {
     const { container, unmount } = render(<MemoryRouter><ProductCard producto={PRODUCTOS[2]} /></MemoryRouter>);
     expect(container.querySelector('.badge-tag.sale')).not.toBeNull();
-    expect(container.querySelector('del').textContent).toContain('2,80');
+    expect(container.querySelector('del').textContent).toContain('$2.800');
     unmount();
   });
 

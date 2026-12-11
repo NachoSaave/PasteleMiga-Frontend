@@ -11,7 +11,7 @@ import { ErrorMessage } from '../components/Feedback';
 import { REGIONES, comunasDe } from '../data/regiones';
 import { formatPrecio } from '../utils/format';
 import { FRANJAS } from '../utils/pricing';
-import { fechaMinimaEntrega, validarCorreo, validarFechaEntrega, validarTarjeta, validarTexto } from '../utils/validators';
+import { fechaMinimaEntrega, validarCorreo, validarFechaEntrega, validarFormulario, validarTarjeta, validarTexto } from '../utils/validators';
 
 export default function Checkout() {
   const { usuario } = useAuth();
@@ -22,14 +22,16 @@ export default function Checkout() {
   const domicilio = cart.entrega.tipo === 'DOMICILIO';
 
   // Si hay sesión, los datos se completan solos (requisito de la pauta).
-  const inicial = useMemo(
-    () => ({
+  const inicial = useMemo(() => {
+    const regionValida = REGIONES.some((r) => r.nombre === usuario?.region) ? usuario.region : '';
+    const comunaValida = comunasDe(regionValida).includes(usuario?.comuna) ? usuario.comuna : '';
+    return {
       nombre: usuario?.nombre || '',
       apellidos: usuario?.apellidos || '',
       correo: usuario?.correo || '',
       telefono: '',
-      region: usuario?.region || '',
-      comuna: usuario?.comuna || '',
+      region: regionValida,
+      comuna: comunaValida,
       direccion: usuario?.direccion || '',
       departamento: '',
       fecha: cart.entrega.fecha || '',
@@ -37,17 +39,16 @@ export default function Checkout() {
       notas: cart.entrega.notas || '',
       tarjeta: '',
       titular: '',
-    }),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  }, []);
 
   const reglas = useMemo(
     () => ({
       nombre: (v) => validarTexto(v, { requerido: true, max: 50, etiqueta: 'El nombre' }),
       apellidos: (v) => validarTexto(v, { requerido: true, max: 100, etiqueta: 'Los apellidos' }),
       correo: (v) => validarCorreo(v),
-      telefono: (v) => (v && !/^\+?[\d\s]{8,15}$/.test(v) ? 'Teléfono no válido' : ''),
+      telefono: (v) => (v && !/^\+?[\d\s-]{8,18}$/.test(v.trim()) ? 'Teléfono no válido' : ''),
       region: (v) => (domicilio && !v ? 'Elige una región' : ''),
       comuna: (v) => (domicilio && !v ? 'Elige una comuna' : ''),
       direccion: (v) => (domicilio ? validarTexto(v, { requerido: true, max: 300, etiqueta: 'La dirección' }) : ''),
@@ -68,8 +69,12 @@ export default function Checkout() {
   const pagar = async (e) => {
     e.preventDefault();
     setErrorApi('');
-    if (!form.validarTodo()) return;
-    if (v.tarjeta.replace(/\s/g, '').endsWith('0000')) {
+    if (!form.validarTodo()) {
+      const errs = validarFormulario(v, reglas);
+      setErrorApi(Object.values(errs)[0] || 'Revisa los campos marcados en rojo.');
+      return;
+    }
+    if (v.tarjeta.replace(/[\s-]/g, '').endsWith('0000')) {
       navigate('/compra/fallida', { replace: true, state: { motivo: 'Tarjeta rechazada por el emisor.' } });
       return;
     }

@@ -76,7 +76,10 @@ export function validarFechaPasada(fecha) {
 export function fechaMinimaEntrega(personalizada) {
   const d = new Date();
   d.setDate(d.getDate() + (personalizada ? 3 : 1));
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 export function validarFechaEntrega(fecha, personalizada) {
@@ -88,7 +91,7 @@ export function validarFechaEntrega(fecha, personalizada) {
 }
 
 export function validarTarjeta(numero) {
-  const n = String(numero ?? '').replace(/\s/g, '');
+  const n = String(numero ?? '').replace(/[\s-]/g, '');
   if (!n) return 'El número de tarjeta es requerido';
   if (!/^\d{12,19}$/.test(n)) return 'La tarjeta debe tener entre 12 y 19 dígitos';
   return '';

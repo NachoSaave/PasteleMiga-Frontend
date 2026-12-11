@@ -13,7 +13,7 @@ const REGLAS = { correo: (v) => validarCorreo(v), password: (v) => validarPasswo
 const DEMO = [
   { rol: 'Administrador', correo: 'admin@duoc.cl', password: 'admin123' },
   { rol: 'Vendedor', correo: 'vendedor@duoc.cl', password: 'vende123' },
-  { rol: 'Cliente', correo: 'lucia@gmail.com', password: 'lucia123' },
+  { rol: 'Cliente', correo: 'cliente@gmail.com', password: 'cliente1' },
 ];
 
 export default function Login() {

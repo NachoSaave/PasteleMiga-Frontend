@@ -136,7 +136,7 @@ export function OrdenDetalle() {
             <span className="eyebrow">Entrega</span>
             <p className="mt-2">
               {b.tipoEntrega === 'DOMICILIO' ? <>{b.direccion}<br />{b.comuna}, {b.region}</> : 'Recogida en obrador'}
-              <br />{formatFecha(b.fechaEntrega)} · {b.franjaEntrega}
+              <br />{formatFecha(b.fechaEntrega)}{b.franjaEntrega ? ` · ${b.franjaEntrega}` : ''}
             </p>
             {b.notas && <><span className="eyebrow">Notas</span><p className="mt-2">{b.notas}</p></>}
             {b.motivoRechazo && <p className="banner-err">{b.motivoRechazo}</p>}

@@ -1,13 +1,24 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { resumenCarrito } from '../utils/pricing';
+import { useAuth } from '../context/AuthContext';
 
 export const CART_KEY = 'miga_cart';
+export const CART_OWNER_KEY = 'miga_cart_user';
 const CartContext = createContext(null);
 
 const estadoInicial = { items: [], entrega: { tipo: 'DOMICILIO', fecha: '', franja: 'De 10:00 a 14:00' }, codigo: '' };
 
-function leer() {
+function leer(usuario) {
   try {
+    const owner = localStorage.getItem(CART_OWNER_KEY);
+    const actualId = usuario?.id != null ? String(usuario.id) : null;
+    // Si el carrito guardado pertenecía a otro usuario (o a una sesión ya cerrada), empezar vacío.
+    if (owner && owner !== actualId) {
+      localStorage.removeItem(CART_KEY);
+      if (actualId) localStorage.setItem(CART_OWNER_KEY, actualId);
+      else localStorage.removeItem(CART_OWNER_KEY);
+      return estadoInicial;
+    }
     const guardado = JSON.parse(localStorage.getItem(CART_KEY));
     return guardado?.items ? { ...estadoInicial, ...guardado } : estadoInicial;
   } catch {
@@ -21,16 +32,49 @@ export const claveLinea = (productoId, detalle) => `${productoId}:${detalle ? JS
 export const MAX_POR_LINEA = 20;
 
 export function CartProvider({ children }) {
-  const [state, setState] = useState(leer);
+  const auth = useAuth();
+  const usuario = auth?.usuario ?? null;
+  const userId = usuario?.id != null ? String(usuario.id) : null;
+  const idAnterior = useRef(userId);
+  const [state, setState] = useState(() => leer(usuario));
 
   useEffect(() => {
     localStorage.setItem(CART_KEY, JSON.stringify(state));
   }, [state]);
 
+  // Vaciar el carrito al cerrar sesión o al cambiar de usuario.
+  useEffect(() => {
+    const prevId = idAnterior.current;
+    const owner = localStorage.getItem(CART_OWNER_KEY);
+    const cerroSesion = prevId !== null && userId === null;
+    const cambioUsuario = userId !== null && ((prevId !== null && prevId !== userId) || (owner !== null && owner !== userId));
+
+    if (cerroSesion || cambioUsuario) {
+      localStorage.removeItem(CART_KEY);
+      if (userId) localStorage.setItem(CART_OWNER_KEY, userId);
+      else localStorage.removeItem(CART_OWNER_KEY);
+      setState((s) => ({ ...estadoInicial, entrega: { ...estadoInicial.entrega, tipo: s.entrega.tipo } }));
+    } else if (userId) {
+      localStorage.setItem(CART_OWNER_KEY, userId);
+    }
+
+    idAnterior.current = userId;
+  }, [userId]);
+
+  useEffect(() => {
+    const onVaciar = () => {
+      localStorage.removeItem(CART_KEY);
+      localStorage.removeItem(CART_OWNER_KEY);
+      setState((s) => ({ ...estadoInicial, entrega: { ...estadoInicial.entrega, tipo: s.entrega.tipo } }));
+    };
+    window.addEventListener('miga:carrito-vaciar', onVaciar);
+    return () => window.removeEventListener('miga:carrito-vaciar', onVaciar);
+  }, []);
+
   /**
-   * Reglas del carrito:
-   *  - Si el producto (con la misma personalización) ya está, se suma la cantidad.
-   *  - Nunca se supera el stock disponible ni MAX_POR_LINEA unidades por línea.
+- Reglas del carrito:
+-  - Si el producto (con la misma personalización) ya está, se suma la cantidad.
+-  - Nunca se supera el stock disponible ni MAX_POR_LINEA unidades por línea.
    */
   const agregar = useCallback((producto, opciones = {}) => {
     let { cantidad = 1, detalle = null, precioUnitario, descripcion = '' } = opciones;

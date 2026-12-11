@@ -11,7 +11,7 @@ export default function Perfil({ enPanel = false }) {
   const toast = useToast();
 
   const guardar = async (datos) => {
-    const u = await authApi.actualizarPerfil(datos);
+    const u = await authApi.actualizarPerfil(datos, usuario.id);
     refrescar(u);
     toast('Perfil actualizado');
   };

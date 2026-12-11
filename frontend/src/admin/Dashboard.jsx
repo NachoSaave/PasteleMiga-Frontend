@@ -1,7 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { boletasApi, productosApi, reportesApi } from '../api/services';
+import { boletasApi, calcularResumen, contactoApi, productosApi, usuariosApi } from '../api/services';
+import { mensajeError } from '../api/client';
 import { useAsync } from '../hooks/useAsync';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { ErrorMessage, Loader, StatusBadge } from '../components/Feedback';
+import { TablaProductos } from './Productos';
 import { ESTADOS, formatFechaHora, formatPrecio } from '../utils/format';
 
 export function BarrasDias({ datos }) {
@@ -21,13 +26,46 @@ export function BarrasDias({ datos }) {
 }
 
 export default function Dashboard() {
-  const { data, loading, error } = useAsync(
-    () => Promise.all([reportesApi.resumen(), boletasApi.listar(), productosApi.criticos()]),
-    [],
-  );
+  const { esAdmin } = useAuth();
+  const toast = useToast();
+  const [q, setQ] = useState('');
+  const [errProd, setErrProd] = useState('');
+  const { data, loading, error, recargar } = useAsync(async () => {
+    const [productos, criticos, boletasRes, usuariosRes, mensajesRes] = await Promise.all([
+      productosApi.listar(),
+      productosApi.criticos(),
+      boletasApi.listar().then((items) => ({ items, err: '' })).catch((e) => ({ items: [], err: mensajeError(e) })),
+      usuariosApi.listar().catch(() => []),
+      contactoApi.listar().catch(() => []),
+    ]);
+    const r = calcularResumen({
+      boletas: boletasRes.items,
+      productos,
+      criticos,
+      usuarios: usuariosRes,
+      mensajes: mensajesRes,
+    });
+    return { r, boletas: boletasRes.items, errBoletas: boletasRes.err, criticos, productos };
+  }, []);
   if (loading) return <Loader />;
   if (error) return <ErrorMessage mensaje={error} />;
-  const [r, boletas, criticos] = data;
+  const { r, boletas, errBoletas, criticos, productos } = data;
+
+  const eliminarTorta = async (p) => {
+    if (!window.confirm(`¿Eliminar "${p.nombre}"? Esta acción no se puede deshacer.`)) return;
+    setErrProd('');
+    try {
+      await productosApi.eliminar(p.id);
+      toast('Torta eliminada');
+      recargar();
+    } catch (e) {
+      setErrProd(mensajeError(e));
+    }
+  };
+
+  const tortasFiltradas = (productos || []).filter(
+    (p) => !q || `${p.nombre} ${p.codigo}`.toLowerCase().includes(q.toLowerCase()),
+  );
 
   const kpis = [
     { label: 'Ventas totales', value: formatPrecio(r.ventasTotales) },
@@ -45,7 +83,7 @@ export default function Dashboard() {
           <span className="eyebrow">Panel de administración</span>
           <h1>Buenos días, obrador.</h1>
         </div>
-        <Link to="/admin/productos/nuevo" className="btn-miga">+ Nuevo producto</Link>
+        <Link to="/admin/productos/nuevo" className="btn-miga">+ Agregar torta</Link>
       </div>
       <div className="row g-3 mb-4">
         {kpis.map((k) => (
@@ -93,10 +131,33 @@ export default function Dashboard() {
         </div>
         <div className="col-12">
           <div className="admin-card">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <h2 style={{ fontSize: '1.6rem', margin: 0 }}>Tortas y productos</h2>
+              <div className="d-flex gap-2 flex-wrap">
+                <input
+                  className="search-input"
+                  placeholder="Buscar por nombre o código"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+                {esAdmin && <Link to="/admin/productos/nuevo" className="btn-miga">+ Agregar torta</Link>}
+              </div>
+            </div>
+            <ErrorMessage mensaje={errProd} />
+            {tortasFiltradas.length === 0 ? (
+              <p className="small-note mb-0">No hay tortas que coincidan con tu búsqueda.</p>
+            ) : (
+              <TablaProductos productos={tortasFiltradas} esAdmin={esAdmin} onEliminar={eliminarTorta} />
+            )}
+          </div>
+        </div>
+        <div className="col-12">
+          <div className="admin-card">
             <div className="d-flex justify-content-between align-items-center mb-2">
               <h2 style={{ fontSize: '1.6rem' }}>Últimas órdenes</h2>
               <Link to="/admin/ordenes" className="small-note">Ver todas</Link>
             </div>
+            <ErrorMessage mensaje={errBoletas} />
             <div className="overflow-auto">
               <table className="table-miga">
                 <thead>

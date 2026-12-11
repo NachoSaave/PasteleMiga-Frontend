@@ -1,4 +1,5 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { formatFecha, formatPrecio } from '../utils/format';
 
 function TablaBoleta({ boleta }) {
@@ -11,7 +12,7 @@ function TablaBoleta({ boleta }) {
         </div>
         <div className="text-end" style={{ fontSize: '.84rem' }}>
           {boleta.tipoEntrega === 'DOMICILIO' ? `${boleta.direccion}, ${boleta.comuna}` : 'Recogida en obrador'}
-          <div className="small-note">{formatFecha(boleta.fechaEntrega)} · {boleta.franjaEntrega}</div>
+          <div className="small-note">{formatFecha(boleta.fechaEntrega)}{boleta.franjaEntrega ? ` · ${boleta.franjaEntrega}` : ''}</div>
         </div>
       </div>
       <table className="table-miga">
@@ -44,6 +45,7 @@ function TablaBoleta({ boleta }) {
 
 export function CompraExitosa() {
   const { state } = useLocation();
+  const { usuario } = useAuth();
   if (!state?.boleta) return <Navigate to="/" replace />;
   return (
     <section className="container-xl page-head pb-5 mb-4 text-center" style={{ maxWidth: 820 }}>
@@ -53,6 +55,7 @@ export function CompraExitosa() {
       <TablaBoleta boleta={state.boleta} />
       <div className="d-flex gap-3 justify-content-center mt-4 flex-wrap">
         <button type="button" className="btn-ghost" onClick={() => window.print()}>Imprimir boleta</button>
+        {usuario && <Link to="/mis-pedidos" className="btn-ghost">Seguir mi pedido</Link>}
         <Link to="/catalogo" className="btn-miga">Seguir explorando <span className="arrow">↗</span></Link>
       </div>
     </section>

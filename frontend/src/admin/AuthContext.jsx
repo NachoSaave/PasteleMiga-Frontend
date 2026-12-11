@@ -3,6 +3,8 @@ import { TOKEN_KEY } from '../api/client';
 import { authApi } from '../api/services';
 
 const USER_KEY = 'miga_user';
+const CART_KEY = 'miga_cart';
+const CART_OWNER_KEY = 'miga_cart_user';
 const AuthContext = createContext(null);
 
 function leerUsuario() {
@@ -16,24 +18,29 @@ function leerUsuario() {
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(leerUsuario);
 
-  const guardarSesion = useCallback(({ token, usuario: u }) => {
-    localStorage.setItem(TOKEN_KEY, token);
+  const guardarSesion = useCallback((res) => {
+    const u = res?.usuario ?? res;
+    if (res?.token) localStorage.setItem(TOKEN_KEY, res.token);
+    else localStorage.removeItem(TOKEN_KEY);
     localStorage.setItem(USER_KEY, JSON.stringify(u));
     setUsuario(u);
     return u;
   }, []);
 
   const logout = useCallback(() => {
+    localStorage.removeItem(CART_KEY);
+    localStorage.removeItem(CART_OWNER_KEY);
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setUsuario(null);
+    window.dispatchEvent(new Event('miga:carrito-vaciar'));
   }, []);
 
   
 
   const login = useCallback(async (correo, password) => guardarSesion(await authApi.login(correo, password)), [guardarSesion]);
   const loginGoogle = useCallback(
-    async (credential) => guardarSesion({ token: '', usuario: await authApi.google(credential) }),
+    async (credential) => guardarSesion(await authApi.google(credential)),
     [guardarSesion],
   );
   const registro = useCallback(async (datos) => guardarSesion(await authApi.registro(datos)), [guardarSesion]);
@@ -45,7 +52,13 @@ export function AuthProvider({ children }) {
 
   // Si la API responde 401 (token vencido), cerramos la sesión local.
   useEffect(() => {
-    const onLogout = () => setUsuario(null);
+    const onLogout = () => {
+      localStorage.removeItem(CART_KEY);
+      localStorage.removeItem(CART_OWNER_KEY);
+      localStorage.removeItem(USER_KEY);
+      setUsuario(null);
+      window.dispatchEvent(new Event('miga:carrito-vaciar'));
+    };
     window.addEventListener('miga:logout', onLogout);
     return () => window.removeEventListener('miga:logout', onLogout);
   }, []);

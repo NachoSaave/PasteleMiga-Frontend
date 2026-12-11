@@ -13,7 +13,7 @@ import { validarNumero, validarTexto } from '../utils/validators';
 
 const esCritico = (p) => p.stockCritico != null && p.stock <= p.stockCritico;
 
-function TablaProductos({ productos, esAdmin, onEliminar }) {
+export function TablaProductos({ productos, esAdmin, onEliminar }) {
   return (
     <div className="admin-card p-0 overflow-auto">
       <table className="table-miga">
@@ -169,7 +169,7 @@ export const REGLAS_PRODUCTO = {
   categoriaId: (v) => (!v ? 'La categoría es requerida' : ''),
 };
 
-const VACIO = { codigo: '', nombre: '', resumen: '', descripcion: '', precio: '', precioOferta: '', stock: '', stockCritico: '', categoriaId: '', imagen: '', etiqueta: '', personalizable: false, sinGluten: false };
+const VACIO = { codigo: '', nombre: '', resumen: '', descripcion: '', precio: '', precioOferta: '', stock: '', stockCritico: '', porciones: '', alergenos: '', categoriaId: '', imagen: '', etiqueta: '', personalizable: false, sinGluten: false };
 
 function ProductoFormInner({ inicial, categorias, id }) {
   const navigate = useNavigate();
@@ -186,16 +186,21 @@ function ProductoFormInner({ inicial, categorias, id }) {
     setErrApi('');
     if (!form.validarTodo()) return;
     setEnviando(true);
+    const precioOferta = v.precioOferta === '' ? null : Number(v.precioOferta);
     const body = {
-      ...v,
       codigo: v.codigo.trim(),
       nombre: v.nombre.trim(),
+      descripcion: v.descripcion.trim() || null,
       precio: Number(v.precio),
-      precioOferta: v.precioOferta === '' ? null : Number(v.precioOferta),
+      precioOferta,
+      enOferta: precioOferta !== null,
       stock: Number(v.stock),
       stockCritico: v.stockCritico === '' ? null : Number(v.stockCritico),
+      porciones: v.porciones === '' ? null : Number(v.porciones),
+      personalizable: Boolean(v.personalizable),
+      alergenos: v.alergenos.trim() || null,
+      imagen: v.imagen.trim() || null,
       categoriaId: Number(v.categoriaId),
-      imagen: v.imagen || null,
     };
     try {
       const p = id ? await productosApi.actualizar(id, body) : await productosApi.crear(body);
@@ -215,8 +220,8 @@ function ProductoFormInner({ inicial, categorias, id }) {
         <div className="col-md-8"><FormField label="Nombre *" maxLength={100} {...campo('nombre')} /></div>
         <div className="col-12"><FormField label="Frase corta" maxLength={150} {...campo('resumen')} hint="Aparece bajo el nombre en el catálogo" /></div>
         <div className="col-12"><FormField label="Descripción (opcional)" as="textarea" {...campo('descripcion')} hint={`${v.descripcion.length} / 500`} /></div>
-        <div className="col-md-3"><FormField label="Precio (€) *" type="number" step="0.01" min="0" {...campo('precio')} hint="0 = producto gratis" /></div>
-        <div className="col-md-3"><FormField label="Precio oferta (€)" type="number" step="0.01" min="0" {...campo('precioOferta')} hint="Vacío = sin oferta" /></div>
+        <div className="col-md-3"><FormField label="Precio (CLP) *" type="number" step="1" min="0" {...campo('precio')} hint="0 = producto gratis" /></div>
+        <div className="col-md-3"><FormField label="Precio oferta (CLP)" type="number" step="1" min="0" {...campo('precioOferta')} hint="Vacío = sin oferta" /></div>
         <div className="col-md-3"><FormField label="Stock *" type="number" step="1" min="0" {...campo('stock')} /></div>
         <div className="col-md-3"><FormField label="Stock crítico" type="number" step="1" min="0" {...campo('stockCritico')} /></div>
         {alertaCritico && <div className="col-12"><p className="banner-err mb-0">⚠ El stock está en nivel crítico.</p></div>}
@@ -226,7 +231,8 @@ function ProductoFormInner({ inicial, categorias, id }) {
             {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </FormField>
         </div>
-        <div className="col-md-6"><FormField label="Etiqueta" maxLength={40} placeholder="La más querida" {...campo('etiqueta')} /></div>
+        <div className="col-md-3"><FormField label="Porciones" type="number" step="1" min="1" placeholder="12" {...campo('porciones')} /></div>
+        <div className="col-md-3"><FormField label="Alérgenos" maxLength={300} placeholder="Gluten, lácteos, huevo" {...campo('alergenos')} /></div>
         <div className="col-md-8">
           <FormField label="Imagen (opcional)" list="imgs" placeholder="/img/... o URL" {...campo('imagen')} />
           <datalist id="imgs">{IMAGENES.map((i) => <option key={i} value={i} />)}</datalist>
@@ -256,7 +262,21 @@ export function ProductoForm() {
     if (!data?.[1]) return VACIO;
     const p = data[1];
     const s = (x) => (x == null ? '' : String(x));
-    return { ...VACIO, ...p, resumen: s(p.resumen), descripcion: s(p.descripcion), etiqueta: s(p.etiqueta), imagen: s(p.imagen), precio: s(p.precio), precioOferta: s(p.precioOferta), stock: s(p.stock), stockCritico: s(p.stockCritico), categoriaId: s(p.categoria?.id) };
+    return {
+      ...VACIO,
+      ...p,
+      resumen: s(p.resumen),
+      descripcion: s(p.descripcion),
+      etiqueta: s(p.etiqueta),
+      imagen: s(p.imagen),
+      precio: s(p.precio),
+      precioOferta: s(p.precioOferta),
+      stock: s(p.stock),
+      stockCritico: s(p.stockCritico),
+      porciones: s(p.porciones),
+      alergenos: s(p.alergenos),
+      categoriaId: s(p.categoriaId ?? p.categoria?.id),
+    };
   }, [data]);
 
   return (

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useCart } from '../context/CartContext';
 import Breadcrumb from '../components/Breadcrumb';
+import { useCart } from './CartContext';
 import QtyStepper from '../components/QtyStepper';
 import { formatFecha, formatPrecio } from '../utils/format';
-import { CODIGOS, ENVIO_GRATIS_DESDE } from '../utils/pricing';
+import { CODIGOS, COSTO_ENVIO, ENVIO_GRATIS_DESDE } from '../utils/pricing';
+
 
 export default function Carrito() {
   const { items, resumen, entrega, codigo, cambiarCantidad, quitar, setEntrega, setCodigo, vaciar } = useCart();
@@ -38,6 +39,7 @@ export default function Carrito() {
       </section>
     );
   }
+  
 
   const productosDistintos = new Set(items.map((i) => i.productoId)).size;
 
@@ -90,7 +92,7 @@ export default function Carrito() {
           </h2>
           <div className="row g-3">
             {[
-              { tipo: 'DOMICILIO', label: 'Envío a domicilio', sub: resumen.subtotal >= ENVIO_GRATIS_DESDE ? 'Gratis en este pedido' : '4,90 € · Gratis desde 45 €' },
+              { tipo: 'DOMICILIO', label: 'Envío a domicilio', sub: resumen.subtotal >= ENVIO_GRATIS_DESDE ? 'Gratis en este pedido' : `${formatPrecio(COSTO_ENVIO)} · Gratis desde ${formatPrecio(ENVIO_GRATIS_DESDE)}` },
               { tipo: 'RECOGIDA', label: 'Recogida en obrador', sub: 'Sin coste' },
             ].map((op) => (
               <div className="col-sm-6" key={op.tipo}>

@@ -24,12 +24,14 @@ export default function Checkout() {
   // Si hay sesión, los datos se completan solos (requisito de la pauta).
   const inicial = useMemo(
     () => ({
-      nombre: usuario ? `${usuario.nombre} ${usuario.apellidos}` : '',
+      nombre: usuario?.nombre || '',
+      apellidos: usuario?.apellidos || '',
       correo: usuario?.correo || '',
       telefono: '',
       region: usuario?.region || '',
       comuna: usuario?.comuna || '',
       direccion: usuario?.direccion || '',
+      departamento: '',
       fecha: cart.entrega.fecha || '',
       franja: cart.entrega.franja || FRANJAS[0],
       notas: cart.entrega.notas || '',
@@ -42,14 +44,16 @@ export default function Checkout() {
 
   const reglas = useMemo(
     () => ({
-      nombre: (v) => validarTexto(v, { requerido: true, max: 150, etiqueta: 'El nombre' }),
+      nombre: (v) => validarTexto(v, { requerido: true, max: 50, etiqueta: 'El nombre' }),
+      apellidos: (v) => validarTexto(v, { requerido: true, max: 100, etiqueta: 'Los apellidos' }),
       correo: (v) => validarCorreo(v),
       telefono: (v) => (v && !/^\+?[\d\s]{8,15}$/.test(v) ? 'Teléfono no válido' : ''),
       region: (v) => (domicilio && !v ? 'Elige una región' : ''),
       comuna: (v) => (domicilio && !v ? 'Elige una comuna' : ''),
       direccion: (v) => (domicilio ? validarTexto(v, { requerido: true, max: 300, etiqueta: 'La dirección' }) : ''),
+      departamento: (v) => validarTexto(v, { max: 50 }),
       fecha: (v) => validarFechaEntrega(v, cart.tienePersonalizada),
-      notas: (v) => validarTexto(v, { max: 500 }),
+      notas: (v) => validarTexto(v, { max: 300 }),
       tarjeta: (v) => validarTarjeta(v),
       titular: (v) => validarTexto(v, { requerido: true, max: 100, etiqueta: 'El titular' }),
     }),
@@ -65,36 +69,33 @@ export default function Checkout() {
     e.preventDefault();
     setErrorApi('');
     if (!form.validarTodo()) return;
+    if (v.tarjeta.replace(/\s/g, '').endsWith('0000')) {
+      navigate('/compra/fallida', { replace: true, state: { motivo: 'Tarjeta rechazada por el emisor.' } });
+      return;
+    }
     setEnviando(true);
     const pedido = {
+      usuarioId: usuario?.id ?? null,
       nombreCliente: v.nombre.trim(),
-      correo: v.correo.trim(),
-      telefono: v.telefono.trim() || null,
-      tipoEntrega: cart.entrega.tipo,
-      direccion: domicilio ? v.direccion.trim() : null,
+      apellidosCliente: v.apellidos.trim(),
+      correoCliente: v.correo.trim(),
+      tipoEntrega: domicilio ? 'DESPACHO' : 'RETIRO_EN_TIENDA',
+      fechaEntrega: v.fecha,
+      calle: domicilio ? v.direccion.trim() : null,
+      departamento: domicilio ? v.departamento.trim() || null : null,
       region: domicilio ? v.region : null,
       comuna: domicilio ? v.comuna : null,
-      fechaEntrega: v.fecha,
-      franjaEntrega: v.franja,
-      notas: v.notas.trim() || null,
-      codigoDescuento: cart.codigo || null,
-      numeroTarjeta: v.tarjeta.replace(/\s/g, ''),
+      indicaciones: v.notas.trim() || null,
       items: cart.items.map((i) => ({
         productoId: i.productoId,
         cantidad: i.cantidad,
-        porciones: i.detalle?.porciones ?? null,
-        acabado: i.detalle?.acabado ?? null,
-        mensaje: i.detalle?.mensaje || null,
+        mensajePersonalizado: i.detalle?.mensaje?.trim() || null,
       })),
     };
     try {
       const res = await boletasApi.checkout(pedido);
-      if (res.status === 201) {
-        cart.vaciar();
-        navigate('/compra/exitosa', { replace: true, state: { boleta: res.data } });
-      } else {
-        navigate('/compra/fallida', { replace: true, state: { boleta: res.data, motivo: res.data.motivoRechazo } });
-      }
+      cart.vaciar();
+      navigate('/compra/exitosa', { replace: true, state: { boleta: res.data } });
     } catch (err) {
       setErrorApi(mensajeError(err));
     } finally {
@@ -122,7 +123,8 @@ export default function Checkout() {
             <div className="form-step">
               <h2><span className="n italic-serif">01</span> Tus datos</h2>
               <div className="row g-3">
-                <div className="col-md-6"><FormField label="Nombre y apellidos" autoComplete="name" {...campo('nombre')} /></div>
+                <div className="col-md-6"><FormField label="Nombre" autoComplete="given-name" {...campo('nombre')} /></div>
+                <div className="col-md-6"><FormField label="Apellidos" autoComplete="family-name" {...campo('apellidos')} /></div>
                 <div className="col-md-6"><FormField label="Correo" type="email" autoComplete="email" {...campo('correo')} hint="@duoc.cl, @profesor.duoc.cl o @gmail.com" /></div>
                 <div className="col-md-6"><FormField label="Teléfono (opcional)" type="tel" autoComplete="tel" placeholder="+56 9 1234 5678" {...campo('telefono')} /></div>
               </div>
@@ -144,7 +146,8 @@ export default function Checkout() {
                       {comunasDe(v.region).map((c) => <option key={c}>{c}</option>)}
                     </FormField>
                   </div>
-                  <div className="col-12"><FormField label="Dirección" autoComplete="street-address" placeholder="Calle, número, depto." {...campo('direccion')} /></div>
+                  <div className="col-md-8"><FormField label="Dirección" autoComplete="street-address" placeholder="Calle, número" {...campo('direccion')} /></div>
+                  <div className="col-md-4"><FormField label="Depto / Casa (opcional)" placeholder="Depto. 302" {...campo('departamento')} /></div>
                 </div>
               ) : (
                 <p className="muted mb-0" style={{ fontSize: '.86rem' }}>Te esperamos en Av. Providencia 1234. Trae tu número de pedido.</p>

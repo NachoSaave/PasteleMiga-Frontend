@@ -311,3 +311,13 @@ a:hover { color: var(--miga-plum); }
 .auth-divider { display: flex; align-items: center; gap: .8rem; margin: 1.2rem 0; color: var(--miga-muted); font-size: .76rem; }
 .auth-divider::before, .auth-divider::after { content: ''; flex: 1; border-top: 1px solid rgba(0,0,0,.12); }
 .google-btn { display: flex; justify-content: center; min-height: 44px; }
+
+/* ---------- Seguimiento de pedidos ---------- */
+.order-track { display: grid; grid-template-columns: repeat(3, 1fr); list-style: none; padding: 0; margin: 0; gap: .75rem; }
+.order-track li { display: flex; flex-direction: column; align-items: center; gap: .4rem; position: relative; text-align: center; color: var(--miga-muted); font-size: .78rem; padding-top: .25rem; }
+.order-track li::before { content: ''; position: absolute; top: 17px; left: 0; right: 0; height: 3px; background: var(--miga-line); z-index: 0; }
+.order-track li .dot { width: 28px; height: 28px; border-radius: 999px; background: var(--miga-paper); border: 2px solid var(--miga-line); display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 600; position: relative; z-index: 1; }
+.order-track li.done { color: var(--miga-ink); font-weight: 500; }
+.order-track li.done::before { background: var(--miga-plum); }
+.order-track li.done .dot { background: var(--miga-plum); border-color: var(--miga-plum); color: #fff; }
+.order-track li.current .step-label { color: var(--miga-plum); font-weight: 600; }

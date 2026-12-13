@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { TOKEN_KEY } from '../api/client';
+import { REFRESH_TOKEN_KEY, TOKEN_KEY } from '../api/client';
 import { authApi } from '../api/services';
 
 const USER_KEY = 'miga_user';
@@ -22,6 +22,8 @@ export function AuthProvider({ children }) {
     const u = res?.usuario ?? res;
     if (res?.token) localStorage.setItem(TOKEN_KEY, res.token);
     else localStorage.removeItem(TOKEN_KEY);
+    if (res?.refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, res.refreshToken);
+    else localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.setItem(USER_KEY, JSON.stringify(u));
     setUsuario(u);
     return u;
@@ -31,12 +33,11 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(CART_KEY);
     localStorage.removeItem(CART_OWNER_KEY);
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setUsuario(null);
     window.dispatchEvent(new Event('miga:carrito-vaciar'));
   }, []);
-
-  
 
   const login = useCallback(async (correo, password) => guardarSesion(await authApi.login(correo, password)), [guardarSesion]);
   const loginGoogle = useCallback(
@@ -50,17 +51,32 @@ export function AuthProvider({ children }) {
     setUsuario(u);
   }, []);
 
-  // Si la API responde 401 (token vencido), cerramos la sesión local.
+  // Si la API responde 401 y no se pudo renovar el token, cerramos la sesión local.
   useEffect(() => {
     const onLogout = () => {
       localStorage.removeItem(CART_KEY);
       localStorage.removeItem(CART_OWNER_KEY);
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
       setUsuario(null);
       window.dispatchEvent(new Event('miga:carrito-vaciar'));
     };
     window.addEventListener('miga:logout', onLogout);
     return () => window.removeEventListener('miga:logout', onLogout);
+  }, []);
+
+  // Al iniciar con un token guardado, sincronizamos el usuario real desde el backend
+  // para evitar manipulaciones de rol en localStorage.
+  useEffect(() => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return;
+    authApi.me().then((u) => {
+      if (u) {
+        localStorage.setItem(USER_KEY, JSON.stringify(u));
+        setUsuario(u);
+      }
+    }).catch(() => {});
   }, []);
 
   const value = useMemo(

@@ -46,6 +46,33 @@ export default function Nosotros() {
           </div>
         </div>
       </section>
+      <section className="section">
+        <div className="container-xl">
+          <div className="row g-4 align-items-center">
+            <div className="col-lg-5">
+              <span className="eyebrow">Así trabajamos</span>
+              <h2 className="h-section mt-2">Del horno a tu mesa, paso a paso.</h2>
+              <p className="muted mb-0">
+                Cada torta se hornea y decora de forma artesanal el mismo día de su entrega para conservar su textura y sabor.
+              </p>
+            </div>
+            <div className="col-lg-7">
+              <figure className="mb-0">
+                <div className="video-wrap">
+                  <iframe
+                    src="https://www.youtube.com/embed/wD-g_Gyn2I4"
+                    title="Proceso artesanal de decoración de tortas en PasteleMiga"
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+                <figcaption className="small-note mt-2">Un vistazo a nuestro trabajo diario en pastelería artesanal.</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

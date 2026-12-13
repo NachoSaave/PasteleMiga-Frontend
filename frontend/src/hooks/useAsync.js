@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { mensajeError } from './client';
+import { mensajeError } from '../api/client';
 
 /** Carga datos de la API con estados de carga y error. */
 export function useAsync(fn, deps = []) {

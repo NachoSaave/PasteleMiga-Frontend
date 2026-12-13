@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from './AuthContext';
+import { useAuth } from '../context/AuthContext';
 
 /** Protege rutas por sesión y, opcionalmente, por rol. */
 export default function ProtectedRoute({ roles, children }) {

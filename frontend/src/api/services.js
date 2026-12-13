@@ -70,7 +70,9 @@ export const authApi = {
   login: (correo, password) => data(api.post('/auth/login', { correo, password })),
   google: (credential) => data(api.post('/auth/google', { credential })),
   registro: (usuario) => data(api.post('/auth/registro', usuario)),
-  actualizarPerfil: (usuario, id = usuarioIdActual()) => data(api.put(`/usuarios/${id}`, usuario)),
+  refresh: (refreshToken) => data(api.post('/auth/refresh', { refreshToken })),
+  me: () => data(api.get('/auth/me')),
+  actualizarPerfil: (usuario) => data(api.put('/auth/me', usuario)),
 };
 
 export const productosApi = {
@@ -107,8 +109,7 @@ export const usuariosApi = {
 export const boletasApi = {
   checkout: (pedido) =>
     api.post('/boletas', pedido).then((r) => ({ ...r, data: normalizarBoleta(r.data) })),
-  mias: (usuarioId = usuarioIdActual()) =>
-    mapList(api.get('/boletas/mis-compras', { params: usuarioId ? { usuarioId } : undefined }), normalizarBoleta),
+  mias: () => mapList(api.get('/boletas/mis-compras'), normalizarBoleta),
   listar: () => mapList(api.get('/boletas'), normalizarBoleta),
   obtener: (id) => mapItem(api.get(`/boletas/${id}`), normalizarBoleta),
   cambiarEstado: (id, estado) => mapItem(api.put(`/boletas/${id}/estado`, { estado }), normalizarBoleta),

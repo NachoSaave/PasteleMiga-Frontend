@@ -321,3 +321,7 @@ a:hover { color: var(--miga-plum); }
 .order-track li.done::before { background: var(--miga-plum); }
 .order-track li.done .dot { background: var(--miga-plum); border-color: var(--miga-plum); color: #fff; }
 .order-track li.current .step-label { color: var(--miga-plum); font-weight: 600; }
+
+/* ---------- Video embebido ---------- */
+.video-wrap { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 4px; overflow: hidden; border: 1px solid var(--miga-line); background: var(--miga-paper); }
+.video-wrap iframe, .video-wrap video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }

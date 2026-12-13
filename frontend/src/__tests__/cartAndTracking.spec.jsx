@@ -4,7 +4,7 @@ import { render, click } from './helpers';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CART_KEY, CART_OWNER_KEY, CartProvider, useCart } from '../context/CartContext';
 import { SeguimientoBarra } from '../pages/MisPedidos';
-import { TablaProductos } from '../pages/Productos';
+import { TablaProductos } from '../admin/Productos';
 import { normalizarBoleta, normalizarProducto } from '../api/services';
 
 const TORTA = { id: 10, codigo: 'TRT-01', nombre: 'Tarta de fresas', precio: 25000, stock: 5, categoria: { nombre: 'Tortas' } };

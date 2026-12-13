@@ -18,6 +18,7 @@ export default function Checkout() {
   const cart = useCart();
   const navigate = useNavigate();
   const [enviando, setEnviando] = useState(false);
+  const [comprado, setComprado] = useState(false);
   const [errorApi, setErrorApi] = useState('');
   const domicilio = cart.entrega.tipo === 'DOMICILIO';
 
@@ -64,7 +65,7 @@ export default function Checkout() {
   const form = useForm(inicial, reglas);
   const { valores: v, onChange, onBlur, errorDe, estadoDe } = form;
 
-  if (cart.items.length === 0) return <Navigate to="/carrito" replace />;
+  if (cart.items.length === 0 && !comprado) return <Navigate to="/carrito" replace />;
 
   const pagar = async (e) => {
     e.preventDefault();
@@ -99,6 +100,7 @@ export default function Checkout() {
     };
     try {
       const res = await boletasApi.checkout(pedido);
+      setComprado(true);
       cart.vaciar();
       navigate('/compra/exitosa', { replace: true, state: { boleta: res.data } });
     } catch (err) {

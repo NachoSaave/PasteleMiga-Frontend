@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Breadcrumb from '../components/Breadcrumb';
-import { useCart } from './CartContext';
+import { useCart } from '../context/CartContext';
 import QtyStepper from '../components/QtyStepper';
 import { formatFecha, formatPrecio } from '../utils/format';
 import { CODIGOS, COSTO_ENVIO, ENVIO_GRATIS_DESDE } from '../utils/pricing';

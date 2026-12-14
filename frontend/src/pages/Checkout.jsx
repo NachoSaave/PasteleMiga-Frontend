@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { boletasApi } from '../api/services';
+import { boletasApi, irAWebpay, onepayApi } from '../api/services';
 import { mensajeError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -9,6 +9,7 @@ import Breadcrumb from '../components/Breadcrumb';
 import FormField from '../components/FormField';
 import { ErrorMessage } from '../components/Feedback';
 import { REGIONES, comunasDe } from '../data/regiones';
+import { BANCOS, nombreBanco } from '../data/bancos';
 import { formatPrecio } from '../utils/format';
 import { FRANJAS } from '../utils/pricing';
 import { fechaMinimaEntrega, validarCorreo, validarFechaEntrega, validarFormulario, validarTarjeta, validarTexto } from '../utils/validators';
@@ -20,6 +21,9 @@ export default function Checkout() {
   const [enviando, setEnviando] = useState(false);
   const [comprado, setComprado] = useState(false);
   const [errorApi, setErrorApi] = useState('');
+  const [metodoPago, setMetodoPago] = useState('TARJETA');
+  const [banco, setBanco] = useState('');
+  const conTarjeta = metodoPago === 'TARJETA';
   const domicilio = cart.entrega.tipo === 'DOMICILIO';
 
   // Si hay sesión, los datos se completan solos (requisito de la pauta).
@@ -56,10 +60,10 @@ export default function Checkout() {
       departamento: (v) => validarTexto(v, { max: 50 }),
       fecha: (v) => validarFechaEntrega(v, cart.tienePersonalizada),
       notas: (v) => validarTexto(v, { max: 300 }),
-      tarjeta: (v) => validarTarjeta(v),
-      titular: (v) => validarTexto(v, { requerido: true, max: 100, etiqueta: 'El titular' }),
+      tarjeta: (v) => (conTarjeta ? validarTarjeta(v) : ''),
+      titular: (v) => (conTarjeta ? validarTexto(v, { requerido: true, max: 100, etiqueta: 'El titular' }) : ''),
     }),
-    [domicilio, cart.tienePersonalizada],
+    [domicilio, cart.tienePersonalizada, conTarjeta],
   );
 
   const form = useForm(inicial, reglas);
@@ -70,12 +74,17 @@ export default function Checkout() {
   const pagar = async (e) => {
     e.preventDefault();
     setErrorApi('');
-    if (!form.validarTodo()) {
+    const camposOk = form.validarTodo();
+    if (!conTarjeta && !banco) {
+      setErrorApi('Elige el banco de la tarjeta con la que pagarás en Onepay.');
+      return;
+    }
+    if (!camposOk) {
       const errs = validarFormulario(v, reglas);
       setErrorApi(Object.values(errs)[0] || 'Revisa los campos marcados en rojo.');
       return;
     }
-    if (v.tarjeta.replace(/[\s-]/g, '').endsWith('0000')) {
+    if (conTarjeta && v.tarjeta.replace(/[\s-]/g, '').endsWith('0000')) {
       navigate('/compra/fallida', { replace: true, state: { motivo: 'Tarjeta rechazada por el emisor.' } });
       return;
     }
@@ -98,6 +107,18 @@ export default function Checkout() {
         mensajePersonalizado: i.detalle?.mensaje?.trim() || null,
       })),
     };
+    if (!conTarjeta) {
+      // Onepay: el backend reserva el pedido y nos devuelve adónde mandar al cliente.
+      // El carrito se vacía recién cuando Transbank confirma el pago (/compra/onepay).
+      try {
+        const tx = await onepayApi.iniciar({ pedido, banco });
+        irAWebpay(tx);
+      } catch (err) {
+        setErrorApi(mensajeError(err));
+        setEnviando(false);
+      }
+      return;
+    }
     try {
       const res = await boletasApi.checkout(pedido);
       setComprado(true);
@@ -175,10 +196,46 @@ export default function Checkout() {
 
             <div className="form-step">
               <h2><span className="n italic-serif">03</span> Pago</h2>
+              <div className="row g-3 mb-3" role="radiogroup" aria-label="Medio de pago">
+                {[
+                  { valor: 'TARJETA', titulo: 'Tarjeta de crédito o débito' },
+                  { valor: 'ONEPAY', titulo: 'Onepay' },
+                ].map((m) => (
+                  <div className="col-sm-6" key={m.valor}>
+                    <button type="button" role="radio" aria-checked={metodoPago === m.valor} data-testid={`pago-${m.valor.toLowerCase()}`}
+                      className={`choice-card ${metodoPago === m.valor ? 'selected' : ''}`}
+                      onClick={() => { setMetodoPago(m.valor); setErrorApi(''); }}>
+                      <span className="label"><span className="radio-dot" aria-hidden /> {m.titulo}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {conTarjeta ? (
               <div className="row g-3">
                 <div className="col-md-7"><FormField label="Número de tarjeta" inputMode="numeric" autoComplete="cc-number" placeholder="4242 4242 4242 4242" {...campo('tarjeta')} hint="Simulación: las tarjetas que terminan en 0000 son rechazadas." /></div>
                 <div className="col-md-5"><FormField label="Titular" autoComplete="cc-name" {...campo('titular')} /></div>
               </div>
+              ) : (
+                <>
+                  <p className="mb-2" style={{ fontSize: '.86rem' }}>¿Con qué banco pagarás?</p>
+                  <div className="pill-row mb-3" role="radiogroup" aria-label="Banco">
+                    {BANCOS.map((b) => (
+                      <button key={b.codigo} type="button" role="radio" aria-checked={banco === b.codigo}
+                        data-testid={`banco-${b.codigo}`}
+                        className={`pill ${banco === b.codigo ? 'active' : ''}`}
+                        onClick={() => { setBanco(b.codigo); setErrorApi(''); }}>
+                        {b.nombre}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="muted mb-0" style={{ fontSize: '.86rem' }}>
+                    Onepay acepta tarjetas de débito, crédito y prepago de cualquier banco
+                    {banco ? <> (pagarás con tu tarjeta <strong>{nombreBanco(banco)}</strong>)</> : ''}.
+                    Te llevaremos al sitio seguro de Transbank: elige <strong>Onepay</strong>, escanea el código QR con la app
+                    (o ingresa el código de compra), escoge esa tarjeta y confirma con tu PIN. Al terminar vuelves aquí automáticamente.
+                  </p>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -200,7 +257,9 @@ export default function Checkout() {
             <div className="sum-total"><span className="label">Total</span><span className="value">{formatPrecio(cart.resumen.total)}</span></div>
             <div className="mt-3"><ErrorMessage mensaje={errorApi} /></div>
             <button type="submit" className="btn-miga block mt-3" disabled={enviando}>
-              {enviando ? 'Procesando pago…' : `Pagar ${formatPrecio(cart.resumen.total)}`}
+              {enviando
+                ? (conTarjeta ? 'Procesando pago…' : 'Conectando con Onepay…')
+                : conTarjeta ? `Pagar ${formatPrecio(cart.resumen.total)}` : `Pagar con Onepay${banco ? ` · ${nombreBanco(banco)}` : ''}`}
             </button>
             <p className="small-note text-center mt-3 mb-0">Pago seguro · Tus datos están protegidos</p>
           </div>

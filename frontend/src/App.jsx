@@ -10,7 +10,7 @@ import ProductoDetalle from './pages/ProductoDetalle';
 import CreaTuPedido from './pages/CreaTuPedido';
 import Carrito from './pages/Carrito';
 import Checkout from './pages/Checkout';
-import { CompraExitosa, CompraFallida } from './pages/ResultadoCompra';
+import { CompraExitosa, CompraFallida, ResultadoOnepay } from './pages/ResultadoCompra';
 import Login from './pages/Login';
 import Registro from './pages/Registro';
 import Perfil from './pages/Perfil';
@@ -63,6 +63,7 @@ export default function App() {
         <Route path="checkout" element={<Checkout />} />
         <Route path="compra/exitosa" element={<CompraExitosa />} />
         <Route path="compra/fallida" element={<CompraFallida />} />
+        <Route path="compra/onepay" element={<ResultadoOnepay />} />
         <Route path="login" element={usuario ? <Navigate to="/" replace /> : <Login />} />
         <Route path="registro" element={usuario ? <Navigate to="/" replace /> : <Registro />} />
         <Route path="nosotros" element={<Nosotros />} />

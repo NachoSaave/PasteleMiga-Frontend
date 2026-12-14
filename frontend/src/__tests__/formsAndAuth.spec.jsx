@@ -4,12 +4,13 @@ import { render, click, escribir } from './helpers';
 import { AuthProvider } from '../context/AuthContext';
 import { CartProvider, useCart } from '../context/CartContext';
 import { ToastProvider } from '../context/ToastContext';
-import { authApi, boletasApi, categoriasApi, contactoApi, productosApi } from '../api/services';
+import { authApi, boletasApi, categoriasApi, contactoApi, onepayApi, productosApi } from '../api/services';
 import { REFRESH_TOKEN_KEY, TOKEN_KEY } from '../api/client';
 import Login from '../pages/Login';
 import Registro from '../pages/Registro';
 import Contacto from '../pages/Contacto';
 import Checkout from '../pages/Checkout';
+import { ResultadoOnepay } from '../pages/ResultadoCompra';
 import Nosotros from '../pages/Nosotros';
 import MisPedidos from '../pages/MisPedidos';
 import ProtectedRoute from '../components/ProtectedRoute';
@@ -358,6 +359,105 @@ describe('Formulario Checkout', () => {
     escribir(container.querySelector('input[name="titular"]'), 'Carla Muñoz');
     await submitForm(container.querySelector('form'));
 
+    expect(container.querySelector('[data-testid="compra-ko"]')).not.toBeNull();
+    unmount();
+  });
+});
+
+describe('Pago con Onepay', () => {
+  const TORTA = { id: 1, nombre: 'Torta Tres Leches', precio: 24990, stock: 5 };
+  const USUARIO = {
+    id: 3, nombre: 'Carla', apellidos: 'Muñoz', correo: 'cliente@gmail.com',
+    region: 'Región Metropolitana de Santiago', comuna: 'Santiago', direccion: 'Av. Providencia 123', rol: 'CLIENTE',
+  };
+
+  function SeedCart({ children }) {
+    const { agregar } = useCart();
+    const [listo, setListo] = useState(false);
+    return (
+      <>
+        <button type="button" data-testid="seed" onClick={() => { agregar(TORTA); setListo(true); }}>Seed</button>
+        {listo && children}
+      </>
+    );
+  }
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it('con Onepay no pide tarjeta y llama a /pagos/onepay/iniciar (no al checkout con tarjeta)', async () => {
+    localStorage.setItem('miga_user', JSON.stringify(USUARIO));
+    spyOn(boletasApi, 'checkout');
+    // Rechazamos para que el test no navegue de verdad al formulario de Transbank.
+    spyOn(onepayApi, 'iniciar').and.rejectWith({ response: { data: { mensaje: 'Onepay no disponible' } } });
+
+    const { container, unmount } = render(
+      <MemoryRouter initialEntries={['/checkout']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AuthProvider>
+          <CartProvider>
+            <SeedCart>
+              <Checkout />
+            </SeedCart>
+          </CartProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    click(container.querySelector('[data-testid="seed"]'));
+    click(container.querySelector('[data-testid="pago-onepay"]'));
+    expect(container.querySelector('input[name="tarjeta"]')).toBeNull();
+
+    const manana = new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10);
+    escribir(container.querySelector('input[name="fecha"]'), manana);
+
+    // Sin banco no se puede continuar
+    await submitForm(container.querySelector('form'));
+    expect(onepayApi.iniciar).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Elige el banco');
+
+    click(container.querySelector('[data-testid="banco-BCI"]'));
+    await submitForm(container.querySelector('form'));
+
+    expect(onepayApi.iniciar).toHaveBeenCalled();
+    const enviado = onepayApi.iniciar.calls.mostRecent().args[0];
+    expect(enviado.banco).toBe('BCI');
+    expect(enviado.pedido.items[0].productoId).toBe(1);
+    expect(boletasApi.checkout).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Onepay no disponible');
+    unmount();
+  });
+
+  async function renderResultado(boleta) {
+    spyOn(onepayApi, 'resultado').and.resolveTo(boleta);
+    let r;
+    await act(async () => {
+      r = render(
+        <MemoryRouter initialEntries={['/compra/onepay?token=abc']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <AuthProvider>
+            <CartProvider>
+              <Routes>
+                <Route path="/compra/onepay" element={<ResultadoOnepay />} />
+                <Route path="/compra/exitosa" element={<div data-testid="compra-ok">Exitosa</div>} />
+                <Route path="/compra/fallida" element={<div data-testid="compra-ko">Fallida</div>} />
+              </Routes>
+            </CartProvider>
+          </AuthProvider>
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => { await Promise.resolve(); });
+    return r;
+  }
+
+  it('al volver de Transbank con el pago aprobado muestra la compra exitosa', async () => {
+    const { container, unmount } = await renderResultado({ id: 9, estado: 'PAGADA', metodoPago: 'ONEPAY', detalles: [] });
+    expect(onepayApi.resultado).toHaveBeenCalledWith('abc');
+    expect(container.querySelector('[data-testid="compra-ok"]')).not.toBeNull();
+    unmount();
+  });
+
+  it('al volver de Transbank con el pago rechazado muestra la compra fallida', async () => {
+    const { container, unmount } = await renderResultado({ id: 9, estado: 'RECHAZADA', motivoRechazo: 'Cancelaste', detalles: [] });
     expect(container.querySelector('[data-testid="compra-ko"]')).not.toBeNull();
     unmount();
   });

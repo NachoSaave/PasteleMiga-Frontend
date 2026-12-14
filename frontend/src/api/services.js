@@ -1,4 +1,5 @@
 import api from './client';
+import { imagenProducto } from '../utils/imagenes';
 
 const data = (p) => p.then((r) => r.data);
 const mapList = (p, fn) => data(p).then((arr) => (arr || []).map(fn));
@@ -11,6 +12,13 @@ export function aClp(monto) {
   return n > 0 && n < 500 ? Math.round(n * 1000) : Math.round(n);
 }
 
+/** "15 porciones" para tortas; "6 unidades" para cajas (cupcakes, galletas…). */
+export function etiquetaProducto(p) {
+  const unidades = /\((\d+)\s*un(?:idades|\.)?\)/i.exec(p.nombre || '');
+  if (unidades) return `${unidades[1]} unidades`;
+  return p.porciones ? `${p.porciones} porciones` : '';
+}
+
 export function normalizarProducto(p) {
   if (!p) return p;
   const categoria = p.categoria ?? (p.categoriaId != null ? { id: p.categoriaId, nombre: p.categoriaNombre } : null);
@@ -20,8 +28,9 @@ export function normalizarProducto(p) {
     precioOferta: aClp(p.precioOferta),
     precioFinal: aClp(p.precioFinal ?? p.precioOferta ?? p.precio),
     categoria,
+    imagen: imagenProducto(p),
     resumen: p.resumen ?? p.descripcion ?? '',
-    etiqueta: p.etiqueta ?? (p.porciones ? `${p.porciones} porciones` : ''),
+    etiqueta: p.etiqueta ?? etiquetaProducto(p),
     sinGluten: p.sinGluten ?? (typeof p.alergenos === 'string' && !p.alergenos.toLowerCase().includes('gluten')),
   };
 }
@@ -37,7 +46,7 @@ export function normalizarBoleta(b) {
       id: d.productoId,
       codigo: d.productoCodigo,
       nombre: d.productoNombre,
-      imagen: d.productoImagen,
+      imagen: imagenProducto({ imagen: d.productoImagen, codigo: d.productoCodigo, nombre: d.productoNombre }),
     },
     mensaje: d.mensaje ?? d.mensajePersonalizado ?? null,
   }));
@@ -115,6 +124,31 @@ export const boletasApi = {
   cambiarEstado: (id, estado) => mapItem(api.put(`/boletas/${id}/estado`, { estado }), normalizarBoleta),
 };
 
+/**
+ * Onepay (Transbank, vía Webpay Plus).
+ * iniciar → { boletaId, token, url }: hay que mandar al navegador a `url` con un POST de token_ws.
+ * resultado → la boleta asociada al token, cuando el cliente vuelve de Transbank.
+ */
+export const onepayApi = {
+  /** { pedido, banco } → banco es un código de data/bancos.js (BCI, SANTANDER, …). */
+  iniciar: ({ pedido, banco }) => data(api.post('/pagos/onepay/iniciar', { pedido, banco })),
+  resultado: (token) => mapItem(api.get(`/pagos/onepay/${encodeURIComponent(token)}`), normalizarBoleta),
+};
+
+/** Redirige al formulario de Transbank (requiere un POST, no basta con cambiar la URL). */
+export function irAWebpay({ url, token }) {
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = url;
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'token_ws';
+  input.value = token;
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+}
+
 export const contactoApi = {
   enviar: (m) => data(api.post('/contacto', m)),
   listar: () => data(api.get('/contacto')),
@@ -122,10 +156,10 @@ export const contactoApi = {
 };
 
 export function calcularResumen({ boletas = [], productos = [], criticos = [], usuarios = [], mensajes = [] }) {
-  const pagadas = boletas.filter((b) => b.estado !== 'RECHAZADA');
+  const pagadas = boletas.filter((b) => b.estado !== 'RECHAZADA' && b.estado !== 'PENDIENTE_PAGO');
   const ventasTotales = pagadas.reduce((s, b) => s + Number(b.total || 0), 0);
   const totalOrdenes = pagadas.length;
-  const ordenesRechazadas = boletas.length - totalOrdenes;
+  const ordenesRechazadas = boletas.filter((b) => b.estado === 'RECHAZADA').length;
   const ticketPromedio = totalOrdenes ? ventasTotales / totalOrdenes : 0;
 
   const ventasPorDia = {};

@@ -7,7 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import FilterPills from '../components/FilterPills';
 import { ErrorMessage, Loader, StatusBadge } from '../components/Feedback';
-import { ESTADOS, formatFecha, formatFechaHora, formatPrecio } from '../utils/format';
+import { ESTADOS, formatFecha, formatFechaHora, formatPrecio, METODOS_PAGO } from '../utils/format';
+import { detallePago } from '../data/bancos';
 
 export function Ordenes() {
   const { data, loading, error } = useAsync(() => boletasApi.listar(), []);
@@ -92,7 +93,10 @@ export function OrdenDetalle() {
         </div>
         <div className="d-flex gap-2 align-items-center flex-wrap">
           <StatusBadge valor={b.estado} texto={ESTADOS[b.estado]} />
-          {esAdmin && b.estado !== 'RECHAZADA' && (
+          {esAdmin && b.estado === 'PENDIENTE_PAGO' && (
+            <button type="button" className="btn-ghost" onClick={() => cambiar('RECHAZADA')}>Anular (pago no completado)</button>
+          )}
+          {esAdmin && b.estado !== 'RECHAZADA' && b.estado !== 'PENDIENTE_PAGO' && (
             <select className="search-input" style={{ width: 'auto' }} value={b.estado} onChange={(e) => cambiar(e.target.value)} aria-label="Cambiar estado">
               {['PAGADA', 'EN_PREPARACION', 'ENTREGADA'].map((s) => <option key={s} value={s}>{ESTADOS[s]}</option>)}
             </select>
@@ -138,6 +142,7 @@ export function OrdenDetalle() {
               {b.tipoEntrega === 'DOMICILIO' ? <>{b.direccion}<br />{b.comuna}, {b.region}</> : 'Recogida en obrador'}
               <br />{formatFecha(b.fechaEntrega)}{b.franjaEntrega ? ` · ${b.franjaEntrega}` : ''}
             </p>
+            {b.metodoPago && <><span className="eyebrow">Pago</span><p className="mt-2">{detallePago(b, METODOS_PAGO)}</p></>}
             {b.notas && <><span className="eyebrow">Notas</span><p className="mt-2">{b.notas}</p></>}
             {b.motivoRechazo && <p className="banner-err">{b.motivoRechazo}</p>}
             <p className="small-note mb-0">Emitida el {formatFechaHora(b.fecha)}</p>

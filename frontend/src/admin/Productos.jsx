@@ -10,6 +10,7 @@ import FormField from '../components/FormField';
 import { ErrorMessage, Loader } from '../components/Feedback';
 import { formatPrecio } from '../utils/format';
 import { validarNumero, validarTexto } from '../utils/validators';
+import { IMAGENES_DISPONIBLES } from '../utils/imagenes';
 
 const esCritico = (p) => p.stockCritico != null && p.stock <= p.stockCritico;
 
@@ -155,7 +156,7 @@ export function ProductoVer() {
   );
 }
 
-const IMAGENES = ['/img/tarta-fresas.jpg', '/img/tarta-pistacho.jpg', '/img/cookie-chocolate.jpg', '/img/croissant.jpg', '/img/decorando.jpg', '/img/hero.jpg'];
+const IMAGENES = IMAGENES_DISPONIBLES;
 
 export const REGLAS_PRODUCTO = {
   codigo: (v) => validarTexto(v, { requerido: true, min: 3, etiqueta: 'El código' }),

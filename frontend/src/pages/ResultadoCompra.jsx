@@ -1,6 +1,12 @@
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { onepayApi } from '../api/services';
+import { mensajeError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { formatFecha, formatPrecio } from '../utils/format';
+import { useCart } from '../context/CartContext';
+import { Loader } from '../components/Feedback';
+import { METODOS_PAGO, formatFecha, formatPrecio } from '../utils/format';
+import { detallePago } from '../data/bancos';
 
 function TablaBoleta({ boleta }) {
   return (
@@ -9,6 +15,9 @@ function TablaBoleta({ boleta }) {
         <div>
           <span className="eyebrow">Pedido nº {String(boleta.id).padStart(5, '0')}</span>
           <div style={{ fontSize: '.84rem' }}>{boleta.nombreCliente} · {boleta.correo}</div>
+          {boleta.metodoPago && (
+            <div className="small-note">Pago: {detallePago(boleta, METODOS_PAGO)}</div>
+          )}
         </div>
         <div className="text-end" style={{ fontSize: '.84rem' }}>
           {boleta.tipoEntrega === 'DOMICILIO' ? `${boleta.direccion}, ${boleta.comuna}` : 'Recogida en obrador'}
@@ -64,16 +73,84 @@ export function CompraExitosa() {
 
 export function CompraFallida() {
   const { state } = useLocation();
+  const [params] = useSearchParams();
+  const motivo = state?.motivo || params.get('motivo');
   return (
     <section className="container-xl page-head pb-5 mb-4 text-center" style={{ maxWidth: 820 }}>
       <span className="result-icon ko" aria-hidden>!</span>
       <h1 className="h-page mt-3">No se pudo realizar el pago.</h1>
-      <p className="muted">{state?.motivo || 'Algo falló al procesar tu pago.'} Tu carrito sigue guardado: no has perdido nada.</p>
+      <p className="muted">{motivo || 'Algo falló al procesar tu pago.'} Tu carrito sigue guardado: no has perdido nada.</p>
       {state?.boleta && <TablaBoleta boleta={state.boleta} />}
       <div className="d-flex gap-3 justify-content-center mt-4 flex-wrap">
         <Link to="/carrito" className="btn-ghost">Volver al carrito</Link>
         <Link to="/checkout" className="btn-miga">Intentar de nuevo</Link>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Vuelta desde Transbank (/compra/onepay?token=...).
+ * El backend ya confirmó o anuló el pago; aquí solo consultamos cómo terminó.
+ */
+export function ResultadoOnepay() {
+  const [params] = useSearchParams();
+  const token = params.get('token');
+  const navigate = useNavigate();
+  const cart = useCart();
+  const [error, setError] = useState('');
+  const [pendiente, setPendiente] = useState(false);
+  const [intento, setIntento] = useState(0);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let vigente = true;
+    onepayApi
+      .resultado(token)
+      .then((boleta) => {
+        if (!vigente) return;
+        if (boleta.estado === 'PENDIENTE_PAGO') {
+          setPendiente(true);
+          return;
+        }
+        if (boleta.estado === 'RECHAZADA') {
+          navigate('/compra/fallida', {
+            replace: true,
+            state: { motivo: boleta.motivoRechazo || 'El pago con Onepay no se completó.', boleta },
+          });
+          return;
+        }
+        cart.vaciar();
+        navigate('/compra/exitosa', { replace: true, state: { boleta } });
+      })
+      .catch((err) => vigente && setError(mensajeError(err)));
+    return () => {
+      vigente = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, intento]);
+
+  if (!token) return <Navigate to="/" replace />;
+
+  if (error || pendiente) {
+    return (
+      <section className="container-xl page-head pb-5 mb-4 text-center" style={{ maxWidth: 820 }}>
+        <span className="result-icon ko" aria-hidden>!</span>
+        <h1 className="h-page mt-3">{pendiente ? 'Tu pago aún se está procesando.' : 'No pudimos revisar tu pago.'}</h1>
+        <p className="muted">{error || 'Transbank todavía no confirma la operación. Espera unos segundos y vuelve a revisar.'}</p>
+        <div className="d-flex gap-3 justify-content-center mt-4 flex-wrap">
+          <Link to="/carrito" className="btn-ghost">Volver al carrito</Link>
+          <button type="button" className="btn-miga" onClick={() => { setError(''); setPendiente(false); setIntento((n) => n + 1); }}>
+            Revisar de nuevo
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="container-xl page-head pb-5 mb-4" style={{ maxWidth: 820 }}>
+      <Loader texto="Confirmando tu pago con Onepay…" />
     </section>
   );
 }

@@ -56,10 +56,11 @@ export default function ProductoDetalle() {
                 </del>
               )}
             </div>
-            <p>{p.descripcion}</p>
+            {p.descripcion && p.descripcion !== p.resumen && <p>{p.descripcion}</p>}
             <ul className="small-note ps-3">
               <li>Categoría: {p.categoria?.nombre}</li>
-              {p.personalizable && <li>Precio base para 8 porciones</li>}
+              {p.etiqueta && <li>{p.etiqueta.includes('unidades') ? `Caja de ${p.etiqueta}` : `Rinde ${p.etiqueta}`}</li>}
+              {p.personalizable && <li>Se puede personalizar con un mensaje</li>}
               {p.sinGluten && <li>Apta para celíacos: elaborada en zona separada</li>}
               <li>{p.stock > 0 ? `Quedan ${p.stock} disponibles` : 'Agotado por hoy'}</li>
             </ul>
@@ -80,7 +81,9 @@ export default function ProductoDetalle() {
                 </Link>
               </p>
             )}
-            <div className="info-sage mt-4">Contiene leche, huevo y gluten{p.sinGluten ? ' (excepto esta tarta, sin gluten)' : ''}. ¿Alergias? Consúltanos antes de pedir.</div>
+            <div className="info-sage mt-4">
+              {p.alergenos ? `Contiene: ${p.alergenos.toLowerCase()}.` : 'Consulta los alérgenos en tienda.'} ¿Alergias? Consúltanos antes de pedir.
+            </div>
           </div>
         </div>
       </section>
